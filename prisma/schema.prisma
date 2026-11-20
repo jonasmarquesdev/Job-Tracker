@@ -1,0 +1,128 @@
+// =============================================================================
+//  Job Tracker — schema Prisma (SQLite local)
+//  Rode:  npx prisma migrate dev --name init   (cria dev.db + client)
+//         npx prisma db seed                   (dados iniciais opcionais)
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL") // file:./dev.db (relativo a /prisma)
+}
+
+// -----------------------------------------------------------------------------
+// Empresa: agrupa as vagas. O nome é único para evitar duplicidade no
+// fluxo "cadastrar empresa + vaga".
+// -----------------------------------------------------------------------------
+model Company {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  linkedinUrl String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobs Job[]
+}
+
+// -----------------------------------------------------------------------------
+// Vaga / candidatura.
+// `status` e `platform` são strings validadas na aplicação
+// (ver src/lib/constants.ts) — mantém o SQLite simples e permite evoluir
+// a lista sem migrations.
+// -----------------------------------------------------------------------------
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  status      String   @default("APPLIED") // APPLIED | IN_REVIEW | TECH_INTERVIEW | ...
+  platform    String // LinkedIn, Gupy, Site da empresa...
+  url         String?
+  description String // descrição completa da vaga (base do match)
+  appliedAt   DateTime @default(now()) // data/hora da candidatura (pode ser retroativa)
+
+  personalNotes String? // anotações pessoais
+  feedback      String? // feedback recebido da empresa
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  skills JobSkill[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([appliedAt])
+}
+
+// -----------------------------------------------------------------------------
+// Categorias de habilidades (Frontend, Backend, Banco de Dados...).
+// -----------------------------------------------------------------------------
+model SkillCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   @default("slate") // nome de cor Tailwind usada nos chips
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  skills Skill[]
+}
+
+// -----------------------------------------------------------------------------
+// Habilidade/tecnologia indexável. `aliases` guarda sinônimos separados por
+// vírgula (ex.: "reactjs, react.js") usados pelo motor de match para
+// encontrar a skill no texto do currículo e da descrição.
+// -----------------------------------------------------------------------------
+model Skill {
+  id         String   @id @default(cuid())
+  name       String   @unique
+  aliases    String   @default("")
+  createdAt  DateTime @default(now())
+
+  categoryId String
+  category   SkillCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  jobs JobSkill[]
+
+  @@index([categoryId])
+}
+
+// -----------------------------------------------------------------------------
+// Tabela de junção Vaga × Habilidade (N:N explícita) com o peso do requisito:
+// required = true  → obrigatório
+// required = false → desejável / diferencial
+// -----------------------------------------------------------------------------
+model JobSkill {
+  jobId    String
+  skillId  String
+  required Boolean @default(true)
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, skillId])
+  @@index([skillId])
+}
+
+// -----------------------------------------------------------------------------
+// Currículo (múltiplas versões nomeadas; apenas uma `isActive` por vez,
+// garantido na camada de aplicação). O PDF fica em /storage/resumes e o
+// texto extraído é persistido para o motor de comparação.
+// -----------------------------------------------------------------------------
+model Resume {
+  id        String   @id @default(cuid())
+  name      String // ex.: "CV Fullstack 2026 v3"
+  fileName  String // nome original do arquivo
+  filePath  String? // caminho relativo em /storage (null para currículos de seed)
+  fileSize  Int      @default(0)
+  mimeType  String   @default("application/pdf")
+  pageCount Int      @default(0)
+  text      String // texto extraído do PDF
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
