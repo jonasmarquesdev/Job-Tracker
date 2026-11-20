@@ -56,6 +56,7 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
                 {JOB_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </AutoSubmitSelect>
             </form>
+            <Link href={`/curriculos/otimizar?jobId=${job.id}`} className="btn-secondary">✨ Gerar CV otimizado</Link>
             <Link href={`/vagas/${job.id}/editar`} className="btn-secondary">Editar</Link>
             <form action={deleteJob.bind(null, job.id)}>
               <ConfirmButton message="Excluir esta candidatura?">Excluir</ConfirmButton>

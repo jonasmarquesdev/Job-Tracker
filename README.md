@@ -19,6 +19,16 @@ npm run dev                          # http://localhost:3000
 | `npm run db:studio` | abre o Prisma Studio para inspecionar os dados |
 | `npm run build && npm start` | build e servidor de produção |
 
+### Reescrita com IA (opcional, DeepSeek)
+
+No otimizador de currículo, o botão **✨ Reescrever com IA** usa a API do DeepSeek (modelo `deepseek-v4-pro`; `deepseek-flash` é mais rápido e barato, configurável por `DEEPSEEK_MODEL`). Ele parte sempre do **currículo ativo** e da vaga escolhida. Para habilitar, preencha o `.env.local` na raiz (o arquivo já é ignorado pelo git) e reinicie o `npm run dev`:
+
+```bash
+DEEPSEEK_API_KEY=sk-...
+```
+
+A chave é criada em https://platform.deepseek.com e o uso é pré-pago, por token. Telefone e e-mail são trocados por marcadores antes do envio e restaurados na resposta. O prompt proíbe inventar empresas, datas, números ou tecnologias não confirmadas, e a tela avisa se a resposta citar alguma tecnologia fora do seu currículo.
+
 O `.env` já aponta para `DATABASE_URL="file:./dev.db"` (relativo a `prisma/`). Os PDFs enviados ficam em `storage/resumes/` (fora de `public/`) e são servidos por `/api/resumes/[id]/file`.
 
 > O seed cria um **"Currículo de exemplo (seed)"** só com texto, para testar a análise na hora. Exclua-o em **Currículos** depois de enviar o seu PDF.
@@ -31,6 +41,15 @@ O `.env` já aponta para `DATABASE_URL="file:./dev.db"` (relativo a `prisma/`). 
 - **Nova vaga / edição**: status, plataforma, link, descrição, data/hora (atual ou retroativa) e habilidades. O botão **✨ Detectar na descrição** encontra as skills do catálogo no texto e marca cada uma como *obrigatória* ou *desejável* conforme a seção onde aparece ("Requisitos" × "Diferenciais"). Dá para criar skills novas ali mesmo.
 - **Detalhe da vaga** (`/vagas/[id]`): troca rápida de status, análise completa, anotações e feedback, e comparação entre versões do currículo.
 - **Currículos** (`/curriculos`): upload de PDF, extração de texto no servidor, versões nomeadas e uma versão ativa.
+- **Otimizar currículo** (`/curriculos/otimizar`, ou o botão "✨ Gerar CV otimizado" na vaga): cria uma nova versão do currículo a partir do ativo e de uma vaga. O score antes × depois é recalculado ao vivo. Nada é inventado; o otimizador só reorganiza e destaca o que já está no currículo:
+  - o objetivo passa a ser o título da vaga
+  - números por extenso viram dígitos ("dois anos" → "2 anos")
+  - entra uma linha de destaque no resumo
+  - é gerada uma seção de habilidades por categoria, com as relevantes para a vaga primeiro
+  - as atividades mais aderentes à vaga sobem dentro de cada experiência
+  - o nível de inglês fica explícito
+
+  Habilidades ausentes só entram se você confirmar que as tem. Toda seção é editável, e a versão salva pode ser impressa ou exportada em PDF em `/curriculos/[id]/imprimir`.
 - **Habilidades** (`/habilidades`): categorias com cor e skills com **sinônimos** (ex.: `Kubernetes` → `k8s, eks`), que o motor usa para reconhecer variações.
 
 ## Motor de aderência (`src/lib/matching`)

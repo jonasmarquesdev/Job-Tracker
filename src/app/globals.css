@@ -13,6 +13,23 @@
   }
 }
 
+@media print {
+  /* margem 0 faz Chrome/Edge omitirem cabeçalho/rodapé (URL, data, título);
+     a margem real é aplicada no .print-sheet e repetida em cada página */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body {
+    background: white;
+  }
+  .print-sheet {
+    padding: 14mm 16mm !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-xl border border-slate-200 bg-white shadow-sm;

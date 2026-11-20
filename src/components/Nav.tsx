@@ -16,7 +16,7 @@ export function Nav() {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
-    <aside className="sticky top-0 z-20 border-b border-slate-200 bg-white lg:h-screen lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
+    <aside className="sticky top-0 z-20 print:hidden border-b border-slate-200 bg-white lg:h-screen lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
       <div className="flex items-center justify-between gap-4 px-4 py-3 lg:block lg:px-5 lg:py-6">
         <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
           <span className="grid size-8 place-items-center rounded-lg bg-indigo-600 text-sm text-white">JT</span>

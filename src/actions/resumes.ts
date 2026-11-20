@@ -4,6 +4,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { extractPdfText, type ExtractedPdf } from "@/lib/pdf";
 import { RESUME_DIR } from "@/lib/storage";
@@ -66,6 +67,34 @@ export async function uploadResume(_: FormState, fd: FormData): Promise<FormStat
     ok: true,
     message: `Currículo enviado: ${extracted.text.length.toLocaleString("pt-BR")} caracteres extraídos de ${extracted.pageCount} página(s).`,
   };
+}
+
+/** Salva um currículo gerado pelo otimizador como nova versão (somente texto). */
+export async function saveGeneratedResume(fd: FormData) {
+  const text = str(fd, "text").trim();
+  const jobId = str(fd, "jobId");
+  if (text.length < 30) return;
+  const name = str(fd, "name").trim() || `CV otimizado (${str(fd, "baseName")})`;
+  const makeActive = fd.get("active") === "on";
+
+  const created = await prisma.$transaction(async (tx) => {
+    if (makeActive) await tx.resume.updateMany({ data: { isActive: false } });
+    return tx.resume.create({
+      data: {
+        name,
+        fileName: "gerado-pelo-otimizador.txt",
+        filePath: null,
+        mimeType: "text/plain",
+        fileSize: Buffer.byteLength(text, "utf8"),
+        pageCount: 0,
+        text,
+        isActive: makeActive,
+      },
+    });
+  });
+
+  revalidatePath("/", "layout");
+  redirect(jobId ? `/vagas/${jobId}?resume=${created.id}` : "/curriculos");
 }
 
 export async function setActiveResume(id: string) {

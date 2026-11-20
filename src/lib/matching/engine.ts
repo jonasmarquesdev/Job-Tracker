@@ -72,24 +72,103 @@ function skillScore(matches: SkillMatch[]): number | null {
 // ---------------------------------------------------------------------------
 // 2. Palavras-chave (ATS)
 // ---------------------------------------------------------------------------
-function analyzeKeywords(description: string, title: string, cvTokens: string[], limit = 30): KeywordResult[] {
-  const freq = new Map<string, { count: number; first: number }>();
-  tokenize(`${title} ${title} ${description}`).forEach((tok, i) => {
-    if (tok.length < 3 || STOPWORDS.has(tok) || /^\d+$/.test(tok)) return;
-    const cur = freq.get(tok);
-    if (cur) cur.count++;
-    else freq.set(tok, { count: 1, first: i });
+/** Seções do anúncio que não descrevem a vaga (processo seletivo, benefícios, institucional). */
+const NON_JOB_SECTION = /^(etapas do processo|etapa \d|beneficios|nossos beneficios|nossos cuidados|o que oferecemos|oferecemos|informacoes adicionais|sobre nos|sobre a (empresa|softtek|\p{L}+$)|quem somos|conheca (mais|a|o)|tecnologia consultiva|e tem mais|modelo de trabalho|local de atuacao|carga horaria|atuacao 100|venha (se|ser|fazer)|junte se|todas as nossas (vagas|oportunidades)|importante)/u;
+const JOB_SECTION = /^(requisitos|responsabilidades|atribuicoes|qualificacoes|atividades|suas principais|principais atividades|hard skills|soft skills|diferenciais|desejavel|desejaveis|o que (buscamos|esperamos|voce)|sua missao|para isso|conhecimentos|e importante que|sera um diferencial|que possua|requirements|responsibilities|qualifications)/;
+
+/**
+ * Mantém só o que descreve a vaga. Se o anúncio tem seções reconhecíveis
+ * (Requisitos, Responsabilidades…), o texto institucional anterior a elas é ignorado;
+ * blocos de processo seletivo, benefícios e "sobre a empresa" são sempre removidos.
+ */
+/** Cabeçalhos de seção de requisitos (o que é exigido do candidato, não o que ele fará). */
+const REQUIREMENT_SECTION = /^(requisitos|qualificacoes|hard skills|o que (buscamos|esperamos)|que possua|conhecimentos|e importante que|para isso|diferenciais|desejavel|desejaveis|sera um diferencial|requirements|qualifications)/;
+
+/**
+ * Linhas que descrevem a vaga, marcando as que estão em seções de requisitos.
+ * Se o anúncio tem seções reconhecíveis (Requisitos, Responsabilidades…), o texto
+ * institucional anterior a elas é ignorado; processo seletivo, benefícios e
+ * "sobre a empresa" são sempre removidos.
+ */
+export function jobRelevantLines(description: string): { text: string; requirement: boolean }[] {
+  const lines = description.split("\n");
+  const heads = lines.map((line) => normalize(line.replace(/[#*_>]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim());
+  const isJobHead = (h: string) => h.length <= 60 && JOB_SECTION.test(h);
+  let skipping = heads.some(isJobHead);
+  let requirement = false;
+  const kept: { text: string; requirement: boolean }[] = [];
+  lines.forEach((line, i) => {
+    if (NON_JOB_SECTION.test(heads[i])) {
+      skipping = true;
+      return;
+    }
+    if (isJobHead(heads[i])) {
+      skipping = false;
+      requirement = REQUIREMENT_SECTION.test(heads[i]);
+    }
+    if (!skipping) kept.push({ text: line, requirement });
   });
+  // anúncio sem estrutura reconhecível: melhor usar tudo do que ficar sem palavras-chave
+  const size = kept.reduce((s, l) => s + l.text.replace(/\s+/g, "").length, 0);
+  return size < 150 ? lines.map((text) => ({ text, requirement: false })) : kept;
+}
+
+export const jobRelevantText = (description: string) => jobRelevantLines(description).map((l) => l.text).join("\n");
+
+/** Nome da empresa e sua sigla ("Smart NX" → smart, nx, snx) não são requisitos. */
+function companyTokens(company?: string | null): Set<string> {
+  if (!company) return new Set();
+  const words = company.split(/[\s.,\-]+/).filter(Boolean);
+  const acronym = words.map((w) => (w.length <= 4 && w === w.toUpperCase() ? w : w[0])).join("");
+  return new Set([...words.map(normalize), normalize(acronym), normalize(words.join(""))]);
+}
+
+/**
+ * Palavras-chave = termos mais RELEVANTES da vaga (não só os mais frequentes).
+ * Ranking: frequência, com peso dobrado nas seções de requisitos e bônus para
+ * termos que são tecnologias do catálogo, para que "PostgreSQL" citado uma vez nos
+ * requisitos não perca para "melhorias" repetido nas atividades.
+ */
+function analyzeKeywords(
+  description: string,
+  title: string,
+  cvTokens: string[],
+  catalog: CatalogSkill[],
+  company?: string | null,
+  limit = 40,
+): KeywordResult[] {
+  const exclude = companyTokens(company);
+  const skillTokens = new Set(catalog.flatMap((s) => tokenize(skillTerms(s).join(" ")).filter((t) => t.length >= 3)));
+  const freq = new Map<string, { count: number; weight: number; first: number; forms: Map<string, number> }>();
+
+  let index = 0;
+  const lines = [{ text: `${title}\n${title}`, requirement: true }, ...jobRelevantLines(description)];
+  for (const line of lines) {
+    // tokens em minúsculas COM acento (forma de exibição); a chave de comparação é normalizada
+    for (const word of tokenize(line.text, { keepAccents: true })) {
+      index++;
+      const tok = normalize(word);
+      if (tok.length < 3 || STOPWORDS.has(tok) || exclude.has(tok) || /^\d/.test(tok)) continue;
+      const cur = freq.get(tok) ?? { count: 0, weight: 0, first: index, forms: new Map<string, number>() };
+      cur.count++;
+      cur.weight += line.requirement ? 2 : 1;
+      cur.forms.set(word, (cur.forms.get(word) ?? 0) + 1);
+      freq.set(tok, cur);
+    }
+  }
 
   // agrupa variações pelo stem, mantendo a forma mais frequente
-  const byStem = new Map<string, { term: string; count: number; first: number }>();
-  for (const [term, { count, first }] of freq) {
-    const st = stem(term);
+  const byStem = new Map<string, { key: string; display: string; best: number; count: number; weight: number; first: number }>();
+  for (const [key, { count, weight, first, forms }] of freq) {
+    const display = [...forms.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const bonus = skillTokens.has(key) ? 3 : 0;
+    const st = stem(key);
     const cur = byStem.get(st);
-    if (!cur) byStem.set(st, { term, count, first });
+    if (!cur) byStem.set(st, { key, display, best: count, count, weight: weight + bonus, first });
     else {
-      if (count > cur.count) cur.term = term;
+      if (count > cur.best) Object.assign(cur, { key, display, best: count });
       cur.count += count;
+      cur.weight += weight + bonus;
       cur.first = Math.min(cur.first, first);
     }
   }
@@ -98,14 +177,14 @@ function analyzeKeywords(description: string, title: string, cvTokens: string[],
   for (const t of cvTokens) cvCounts.set(t, (cvCounts.get(t) ?? 0) + 1);
 
   return [...byStem.entries()]
-    .sort((a, b) => b[1].count - a[1].count || a[1].first - b[1].first)
+    .sort((a, b) => b[1].weight - a[1].weight || b[1].count - a[1].count || a[1].first - b[1].first)
     .slice(0, limit)
-    .map(([st, { term, count }]) => {
+    .map(([st, { key, display, count }]) => {
       let resumeCount = 0;
       // termos curtos exigem igualdade exata ("java" ≠ "javascript"); longos aceitam variação pelo stem
-      const exact = st === term;
-      for (const [tok, n] of cvCounts) if (exact ? tok === term : tok.startsWith(st)) resumeCount += n;
-      return { term, jobCount: count, resumeCount, inResume: resumeCount > 0 };
+      const exact = st === key;
+      for (const [tok, n] of cvCounts) if (exact ? tok === key : tok.startsWith(st)) resumeCount += n;
+      return { term: display, jobCount: count, resumeCount, inResume: resumeCount > 0 };
     });
 }
 
@@ -377,7 +456,7 @@ export function analyzeMatch(input: MatchInput): MatchResult {
   const cvNorm = normalize(input.resumeText);
 
   const skills = analyzeSkills(input, jobText, cvText);
-  const keywords = analyzeKeywords(input.job.description, input.job.title, tokenize(input.resumeText));
+  const keywords = analyzeKeywords(input.job.description, input.job.title, tokenize(input.resumeText), input.catalog, input.job.companyName);
   const requirements = analyzeRequirements(normalize(jobFull), normalize(input.job.title), cvNorm);
 
   const breakdown = {

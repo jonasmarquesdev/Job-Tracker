@@ -9,6 +9,7 @@ export function analyzeJob(job: JobWithRelations, resumeText: string, catalog: C
       description: job.description,
       status: job.status,
       feedback: job.feedback,
+      companyName: job.company.name,
       skills: job.skills.map((s) => ({ required: s.required, skill: s.skill })),
     },
     resumeText,

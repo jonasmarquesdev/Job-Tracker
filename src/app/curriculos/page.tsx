@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { formatBytes, formatDateTime } from "@/lib/format";
@@ -17,6 +18,7 @@ export default async function ResumesPage() {
       <PageHeader
         title="Currículos"
         subtitle="Mantenha versões nomeadas e compare a aderência de cada uma às vagas. O currículo ativo é o padrão nas análises."
+        actions={resumes.length > 0 && <Link href="/curriculos/otimizar" className="btn-primary">✨ Otimizar para uma vaga</Link>}
       />
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Enviar novo currículo" className="h-fit lg:col-span-2">
@@ -42,6 +44,7 @@ export default async function ResumesPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {r.filePath && <a href={`/api/resumes/${r.id}/file`} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">Abrir PDF</a>}
+                  <Link href={`/curriculos/${r.id}/imprimir`} className="btn-secondary btn-sm">Imprimir / PDF</Link>
                   {!r.isActive && (
                     <form action={setActiveResume.bind(null, r.id)}>
                       <SubmitButton className="btn-secondary btn-sm" pendingText="…">Tornar ativo</SubmitButton>

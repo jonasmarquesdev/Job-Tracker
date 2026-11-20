@@ -13,6 +13,8 @@ export interface MatchInput {
     description: string;
     status: string;
     feedback?: string | null;
+    /** usado para não tratar o nome/sigla da empresa como palavra-chave */
+    companyName?: string | null;
     skills: { required: boolean; skill: CatalogSkill }[];
   };
   resumeText: string;

@@ -91,8 +91,11 @@ export function parseAliases(aliases: string): string[] {
 }
 
 /** Tokens normalizados (letras/dígitos, + # preservados). */
-export function tokenize(text: string): string[] {
-  return normalize(text).match(/[\p{L}\p{N}][\p{L}\p{N}+#]*/gu) ?? [];
+export function tokenize(text: string, opts: { keepAccents?: boolean } = {}): string[] {
+  const clean = text.replace(/https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+/gi, " ");
+  const base = opts.keepAccents ? clean.toLowerCase() : normalize(clean);
+  // hífen interno faz parte do termo: back-end, full-stack, end-to-end
+  return base.match(/[\p{L}\p{N}][\p{L}\p{N}+#]*(?:-[\p{L}\p{N}]+)*/gu) ?? [];
 }
 
 /** Stem leve para comparar variações (microsserviço/microsserviços, escalável/escaláveis). */
@@ -122,5 +125,19 @@ export const STOPWORDS = new Set(
    this that these those an a it its not can have has must should would about into within across
    job role position team teams company candidate experience years year knowledge skills skill
    ability strong good great work working looking join help build including plus nice who what
-   etc ensure using use based new well other more such per`.split(/\s+/),
+   etc ensure using use based new well other more such per
+   nocao nocoes basico basica basicos basicas introdutorio intermediario avancado solido solida
+   familiaridade dominio interesse interessa contato vontade facilidade disposicao abertura
+   aqui ali somos seja sejam fazer faca feito tudo nada sempre alguem pra gente juntos junte
+   chega perto importa talento talentos prosperar crescer crescimento carreira sucesso
+   etapa etapas processo processos seletivo seletivos entrevista entrevistas desafio desafios
+   cadastro proposta contratacao admissao inscricao candidatar candidate gestor gestores
+   realizar realizando apoiar apoio participar participacao garantir contribuir colaborar
+   utilizar utilizando atuando auxiliar evoluir evolucao manter implementar aplicar seguir
+   orientacao bancos banco boas boa praticas pratica relacionados relacionadas principais
+   adicionais informacoes fundamentos inclusive inclusiva inclusivas diversidade pcd deficiencia
+   incluindo qualquer acompanhado minimo maximo horas necessario necessarios necessaria conclusao
+   qualificacao qualificacoes atribuicao atribuicoes possua possuir afins existentes internos externos
+   escrever criar executar definidos definido profundo melhorar contribuindo remota aderente organizado
+   especialidade relacionadas acompanhamento`.split(/\s+/),
 );
