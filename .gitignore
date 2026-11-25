@@ -6,3 +6,6 @@ prisma/dev.db*
 storage/resumes/*
 !storage/resumes/.gitkeep
 .env*.local
+
+# Claude Code (local)
+.claude/
