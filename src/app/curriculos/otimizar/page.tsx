@@ -56,7 +56,7 @@ export default async function OptimizeCvPage({ searchParams }: { searchParams: S
           key={`${job.id}-${resume.id}-${resume.updatedAt.getTime()}`}
           resume={{ id: resume.id, name: resume.name, text: resume.text }}
           jobId={job.id}
-          jobLabel={`${job.company.name}`}
+          jobLabel={`${job.title} – ${job.company.name}`}
           job={{
             title: job.title,
             description: job.description,

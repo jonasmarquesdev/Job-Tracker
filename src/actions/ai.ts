@@ -3,13 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { getCatalog, jobInclude } from "@/lib/queries";
 import { analyzeJob } from "@/lib/analysis";
+import { chatDeepSeek, maskContacts } from "@/lib/deepseek";
 
 export type AiCvResult = { ok: true; text: string } | { ok: false; error: string };
-
-// API do DeepSeek: formato compatível com a OpenAI (POST /chat/completions)
-const BASE_URL = "https://api.deepseek.com";
-const DEFAULT_MODEL = "deepseek-v4-pro"; // alternativa mais rápida/barata: deepseek-flash
-const TIMEOUT_MS = 180_000;
 
 const SYSTEM_PROMPT = `Você é um especialista em recrutamento de tecnologia no Brasil e em currículos otimizados para ATS (Gupy, LinkedIn, Kenoby etc.).
 
@@ -30,28 +26,6 @@ Formato de saída (texto puro, sem markdown, sem comentários antes ou depois):
 - HABILIDADES TÉCNICAS agrupadas por tipo, ex.: "• Back-end: PHP, Yii, APIs REST".
 - Uma linha em branco entre seções. Máximo de 2 páginas (~4.500 caracteres).`;
 
-const PHONE_RE = /(\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s.]?\d{4}/g;
-const EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
-
-/** Telefone e e-mail não saem da máquina: viram marcadores e são restaurados na resposta. */
-function maskContacts(text: string) {
-  const phones = text.match(PHONE_RE) ?? [];
-  const emails = text.match(EMAIL_RE) ?? [];
-  return {
-    masked: text.replace(EMAIL_RE, "[EMAIL]").replace(PHONE_RE, "[TELEFONE]"),
-    restore: (out: string) =>
-      out
-        .replace(/\[TELEFONE\]/g, phones[0] ?? "")
-        .replace(/\[EMAIL\]/g, emails[0] ?? "")
-        .replace(/^.*:\s*$/gm, (l) => (/(telefone|e-?mail)/i.test(l) ? "" : l)), // rótulo sem valor
-  };
-}
-
-interface ChatCompletion {
-  choices?: { message?: { content?: string | null }; finish_reason?: string }[];
-  error?: { message?: string };
-}
-
 /**
  * Gera uma versão do currículo ATIVO otimizada para a vaga, usando o DeepSeek.
  * O currículo é sempre lido do banco (versão ativa); do cliente vêm só as
@@ -62,14 +36,6 @@ export async function generateCvWithAI(input: {
   confirmedSkills: string[];
   english: string;
 }): Promise<AiCvResult> {
-  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
-  if (!apiKey) {
-    return {
-      ok: false,
-      error: "Nenhuma chave configurada. Cole sua chave em DEEPSEEK_API_KEY no arquivo .env.local (raiz do projeto) e reinicie o npm run dev.",
-    };
-  }
-
   const [resume, job, catalog] = await Promise.all([
     prisma.resume.findFirst({ where: { isActive: true } }),
     prisma.job.findUnique({ where: { id: input.jobId }, include: jobInclude }),
@@ -117,44 +83,9 @@ ${notConfirmed.join(", ") || "(nenhuma)"}
 ${input.english ? `\nNível de inglês informado pelo candidato: ${input.english}\n` : ""}
 Reescreva o currículo para esta vaga seguindo todas as regras.`;
 
-  let res: Response;
-  try {
-    res = await fetch(`${BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: process.env.DEEPSEEK_MODEL?.trim() || DEFAULT_MODEL,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userMessage },
-        ],
-        temperature: 0.4, // baixa: fidelidade ao original > criatividade
-        max_tokens: 8000, // inclui o raciocínio interno do modelo, além do currículo
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (error) {
-    console.error("[generateCvWithAI]", error);
-    const timeout = error instanceof Error && error.name === "TimeoutError";
-    return { ok: false, error: timeout ? "O DeepSeek demorou demais para responder. Tente novamente." : "Sem conexão com a API do DeepSeek." };
-  }
-
-  const data = (await res.json().catch(() => ({}))) as ChatCompletion;
-  if (!res.ok) {
-    console.error("[generateCvWithAI]", res.status, data.error?.message);
-    const byStatus: Record<number, string> = {
-      401: "Chave inválida. Confira o DEEPSEEK_API_KEY no .env.local.",
-      402: "Saldo insuficiente na conta do DeepSeek. Adicione créditos em platform.deepseek.com.",
-      422: "Parâmetros recusados pela API. Confira o DEEPSEEK_MODEL no .env.local.",
-      429: "Limite de requisições atingido. Aguarde um pouco e tente de novo.",
-    };
-    return { ok: false, error: byStatus[res.status] ?? `Erro da API do DeepSeek (${res.status}). Tente novamente.` };
-  }
-
-  const choice = data.choices?.[0];
-  if (choice?.finish_reason === "length") return { ok: false, error: "A resposta foi cortada por tamanho. Tente novamente." };
-  const raw = choice?.message?.content ?? "";
+  const reply = await chatDeepSeek({ system: SYSTEM_PROMPT, user: userMessage, temperature: 0.4, tag: "generateCvWithAI" });
+  if (!reply.ok) return reply;
+  const raw = reply.content;
   const text = restore(raw.replace(/^```[a-z]*\n?|```$/gm, "").trim()).replace(/\n{3,}/g, "\n\n").trim();
   if (text.length < 200) return { ok: false, error: "A resposta veio vazia ou incompleta. Tente novamente." };
   return { ok: true, text };

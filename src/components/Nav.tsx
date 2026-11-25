@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/vagas", label: "Candidaturas", icon: "☰" },
   { href: "/empresas", label: "Empresas", icon: "◫" },
   { href: "/curriculos", label: "Currículos", icon: "▤" },
+  { href: "/cv-ia", label: "CV com IA", icon: "✦" },
   { href: "/habilidades", label: "Habilidades", icon: "◈" },
 ];
 

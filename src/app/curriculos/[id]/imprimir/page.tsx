@@ -5,12 +5,18 @@ import { prisma } from "@/lib/prisma";
 import { isBullet, parseCv, stripBullet } from "@/lib/cv/parse";
 import { PrintButton } from "@/components/cv/PrintButton";
 
-/** O título vira o nome sugerido do PDF ("Currículo - Nome") e não leva o sufixo do app. */
+/**
+ * O título vira o nome sugerido do PDF e não leva o sufixo do app.
+ * Versões geradas (sem PDF original) usam o nome da versão, que traz vaga e empresa:
+ * "CV – Desenvolvedor Fullstack – Getronics - Fulano". Uploads: "Currículo - Fulano".
+ */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const resume = await prisma.resume.findUnique({ where: { id }, select: { text: true, name: true } });
-  const name = resume ? parseCv(resume.text).header[0] ?? resume.name : "Currículo";
-  return { title: { absolute: `Currículo - ${name}` } };
+  const resume = await prisma.resume.findUnique({ where: { id }, select: { text: true, name: true, filePath: true } });
+  if (!resume) return { title: { absolute: "Currículo" } };
+  const person = parseCv(resume.text).header[0];
+  const title = resume.filePath ? `Currículo - ${person ?? resume.name}` : [resume.name, person].filter(Boolean).join(" - ");
+  return { title: { absolute: title.replace(/[\\/:*?"<>|]/g, "-") } };
 }
 
 /** "Cargo: Desenvolvedor" → rótulo em negrito. */
