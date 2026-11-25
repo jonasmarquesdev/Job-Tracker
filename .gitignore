@@ -5,6 +5,7 @@ next-env.d.ts
 prisma/dev.db*
 storage/resumes/*
 !storage/resumes/.gitkeep
+.env
 .env*.local
 
 # Claude Code (local)

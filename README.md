@@ -29,7 +29,7 @@ DEEPSEEK_API_KEY=sk-...
 
 A chave é criada em https://platform.deepseek.com e o uso é pré-pago, por token. Telefone e e-mail são trocados por marcadores antes do envio e restaurados na resposta. O prompt proíbe inventar empresas, datas, números ou tecnologias não confirmadas, e a tela avisa se a resposta citar alguma tecnologia fora do seu currículo.
 
-O `.env` já aponta para `DATABASE_URL="file:./dev.db"` (relativo a `prisma/`). Os PDFs enviados ficam em `storage/resumes/` (fora de `public/`) e são servidos por `/api/resumes/[id]/file`.
+Copie o `.env.example` para `.env` (`cp .env.example .env`); ele aponta para `DATABASE_URL="file:./dev.db"` (relativo a `prisma/`). Os PDFs enviados ficam em `storage/resumes/` (fora de `public/`) e são servidos por `/api/resumes/[id]/file`.
 
 > O seed cria um **"Currículo de exemplo (seed)"** só com texto, para testar a análise na hora. Exclua-o em **Currículos** depois de enviar o seu PDF.
 
