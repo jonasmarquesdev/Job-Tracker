@@ -51,6 +51,7 @@ Copie o `.env.example` para `.env` (`cp .env.example .env`); ele aponta para `DA
 
   Habilidades ausentes só entram se você confirmar que as tem. Toda seção é editável, e a versão salva pode ser impressa ou exportada em PDF em `/curriculos/[id]/imprimir`.
 - **Habilidades** (`/habilidades`): categorias com cor e skills com **sinônimos** (ex.: `Kubernetes` → `k8s, eks`), que o motor usa para reconhecer variações.
+- **Recrutadores** (`/recrutadores`): sua rede de RH. Cada contato tem empresa (ou nenhuma, para consultorias), cargo, LinkedIn, temperatura da relação (fria, morna, quente) e a data para retomar o contato. Na página do contato você registra cada conversa (quem escreveu, canal, quando, resumo e a vaga, se houver) e, no mesmo passo, atualiza a relação e o próximo follow-up. Os contatos atrasados ou dos próximos 7 dias aparecem no card **Contatos para retomar** do dashboard; a vaga e a empresa mostram os recrutadores ligados a elas.
 
 ## Motor de aderência (`src/lib/matching`)
 
@@ -76,10 +77,10 @@ Os termos são comparados com fronteiras próprias: `Java` não casa com "JavaSc
 
 ```
 prisma/
-  schema.prisma        # modelos comentados: Company, Job, SkillCategory, Skill, JobSkill, Resume
+  schema.prisma        # modelos comentados: Company, Job, SkillCategory, Skill, JobSkill, Resume, Recruiter, RecruiterInteraction
   seed.ts              # catálogo (6 categorias, ~60 skills com sinônimos) + exemplos
 src/
-  actions/             # Server Actions: companies, jobs, resumes, skills
+  actions/             # Server Actions: companies, jobs, recruiters, resumes, skills
   app/                 # rotas do App Router (dashboard, vagas, empresas, currículos, habilidades, api)
   components/
     analysis/          # AnalysisView (painel de diagnóstico)

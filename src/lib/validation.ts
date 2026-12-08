@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STATUS_VALUES } from "./constants";
+import { DIRECTION_VALUES, RELATIONSHIP_VALUES, STATUS_VALUES } from "./constants";
 
 const optionalUrl = z
   .string()
@@ -12,6 +12,45 @@ const optionalText = z
   .trim()
   .transform((v) => v || null)
   .nullable();
+
+const optionalEmail = z
+  .string()
+  .trim()
+  .transform((v) => v || undefined)
+  .pipe(z.email({ message: "E-mail inválido" }).optional());
+
+/** "YYYY-MM-DD" opcional → Date ao meio-dia local (ou null). */
+const optionalDay = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Data inválida")
+  .transform((v) => (v ? new Date(`${v}T12:00:00`) : null));
+
+export const recruiterSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome"),
+  role: optionalText,
+  linkedinUrl: optionalUrl,
+  email: optionalEmail,
+  phone: optionalText,
+  relationship: z.enum(RELATIONSHIP_VALUES),
+  nextFollowUp: optionalDay,
+  notes: optionalText,
+  companyId: optionalText,
+});
+
+export const interactionSchema = z.object({
+  occurredAt: z
+    .string()
+    .min(1, "Informe a data/hora")
+    .transform((v) => new Date(v))
+    .refine((d) => !Number.isNaN(d.getTime()), "Data inválida"),
+  channel: z.string().trim().min(1, "Informe o canal"),
+  direction: z.enum(DIRECTION_VALUES),
+  summary: z.string().trim().min(2, "Descreva o contato"),
+  jobId: optionalText,
+  relationship: z.enum(RELATIONSHIP_VALUES),
+  nextFollowUp: optionalDay,
+});
 
 export const companySchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa"),

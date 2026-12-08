@@ -37,3 +37,24 @@ export const PLATFORMS = [
 export const CATEGORY_COLORS = [
   "slate", "sky", "indigo", "violet", "emerald", "amber", "rose", "teal", "orange", "fuchsia",
 ] as const;
+
+/** Temperatura do relacionamento com um recrutador. */
+export const RELATIONSHIPS = [
+  { value: "COLD", label: "Fria", color: "sky", hint: "conexão feita, pouca troca" },
+  { value: "WARM", label: "Morna", color: "amber", hint: "já conversaram, porta aberta" },
+  { value: "HOT", label: "Quente", color: "rose", hint: "lembra de você, indica, responde rápido" },
+] as const;
+export const RELATIONSHIP_VALUES = RELATIONSHIPS.map((r) => r.value) as [string, ...string[]];
+export function relationshipInfo(value: string) {
+  return RELATIONSHIPS.find((r) => r.value === value) ?? RELATIONSHIPS[0];
+}
+
+/** Canais de contato sugeridos (o campo aceita texto livre). */
+export const CHANNELS = ["LinkedIn", "E-mail", "WhatsApp", "Telefone", "Entrevista", "Outro"] as const;
+
+/** Sentido da interação: eu escrevi (OUT) ou recebi (IN). */
+export const DIRECTIONS = [
+  { value: "OUT", label: "Enviei" },
+  { value: "IN", label: "Recebi" },
+] as const;
+export const DIRECTION_VALUES = DIRECTIONS.map((d) => d.value) as [string, ...string[]];

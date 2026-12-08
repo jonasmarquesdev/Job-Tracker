@@ -25,7 +25,8 @@ model Company {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  jobs Job[]
+  jobs       Job[]
+  recruiters Recruiter[]
 }
 
 // -----------------------------------------------------------------------------
@@ -52,7 +53,8 @@ model Job {
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  skills JobSkill[]
+  skills       JobSkill[]
+  interactions RecruiterInteraction[]
 
   @@index([companyId])
   @@index([status])
@@ -78,10 +80,10 @@ model SkillCategory {
 // encontrar a skill no texto do currículo e da descrição.
 // -----------------------------------------------------------------------------
 model Skill {
-  id         String   @id @default(cuid())
-  name       String   @unique
-  aliases    String   @default("")
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  name      String   @unique
+  aliases   String   @default("")
+  createdAt DateTime @default(now())
 
   categoryId String
   category   SkillCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -125,4 +127,54 @@ model Resume {
   isActive  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// -----------------------------------------------------------------------------
+// Recrutador(a): contato de RH/tech recruiter para cultivar relacionamento.
+// `relationship` (COLD | WARM | HOT) e `channel`/`direction` das interações são
+// strings validadas na aplicação (src/lib/constants.ts), como o status da vaga.
+// `nextFollowUp` alimenta o card "Contatos para retomar" do dashboard.
+// -----------------------------------------------------------------------------
+model Recruiter {
+  id           String    @id @default(cuid())
+  name         String
+  role         String? // cargo/título no LinkedIn
+  linkedinUrl  String?
+  email        String?
+  phone        String?
+  relationship String    @default("COLD")
+  nextFollowUp DateTime?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  interactions RecruiterInteraction[]
+
+  @@index([companyId])
+  @@index([nextFollowUp])
+}
+
+// -----------------------------------------------------------------------------
+// Histórico de contatos com o recrutador. `direction`: OUT = enviei, IN = recebi.
+// A vaga é opcional (conversas de networking não precisam estar ligadas a uma).
+// -----------------------------------------------------------------------------
+model RecruiterInteraction {
+  id         String   @id @default(cuid())
+  occurredAt DateTime @default(now())
+  channel    String   @default("LinkedIn")
+  direction  String   @default("OUT")
+  summary    String
+  createdAt  DateTime @default(now())
+
+  recruiterId String
+  recruiter   Recruiter @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  jobId String?
+  job   Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([recruiterId, occurredAt])
+  @@index([jobId])
 }

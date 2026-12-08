@@ -11,6 +11,7 @@ import { AutoSubmitSelect, ConfirmButton } from "@/components/buttons";
 import { Badge, Card, EmptyState, PageHeader, ScorePill } from "@/components/ui";
 import { AnalysisView } from "@/components/analysis/AnalysisView";
 import { NotesForm } from "@/components/forms/NotesForm";
+import { RelationshipBadge } from "@/components/recruiters";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ resume?: string }> };
 
@@ -22,10 +23,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function JobDetailPage({ params, searchParams }: Props) {
   const [{ id }, { resume: resumeParam }] = await Promise.all([params, searchParams]);
-  const [job, resumes, catalog] = await Promise.all([
+  const [job, resumes, catalog, recruiters] = await Promise.all([
     prisma.job.findUnique({ where: { id }, include: jobInclude }),
     prisma.resume.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }] }),
     getCatalog(),
+    // quem falou sobre esta vaga + recrutadores da mesma empresa
+    prisma.recruiter.findMany({
+      where: { OR: [{ interactions: { some: { jobId: id } } }, { company: { jobs: { some: { id } } } }] },
+      include: { _count: { select: { interactions: { where: { jobId: id } } } } },
+      orderBy: { name: "asc" },
+    }),
   ]);
   if (!job) notFound();
 
@@ -123,6 +130,24 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
 
           <Card title="Anotações e feedback">
             <NotesForm action={updateJobNotes.bind(null, job.id)} personalNotes={job.personalNotes} feedback={job.feedback} />
+          </Card>
+
+          <Card title="Recrutadores" actions={<Link href={`/recrutadores/novo?companyId=${job.companyId}`} className="link text-xs">+ Contato</Link>}>
+            {recruiters.length === 0 ? (
+              <p className="text-sm text-slate-500">Nenhum contato de RH ligado a esta vaga ou empresa.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {recruiters.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/recrutadores/${r.id}`} className="truncate font-medium hover:text-indigo-700">{r.name}</Link>
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+                      {r._count.interactions > 0 && `${r._count.interactions} msg`}
+                      <RelationshipBadge value={r.relationship} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
 
           {comparison.length > 0 && (

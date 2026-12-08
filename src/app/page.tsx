@@ -5,15 +5,22 @@ import { scoreJobs } from "@/lib/analysis";
 import { JOB_STATUSES, statusInfo } from "@/lib/constants";
 import { formatDateTime, pct } from "@/lib/format";
 import { BarRow, Card, EmptyState, PageHeader, ScorePill, StatCard, StatusBadge } from "@/components/ui";
+import { FollowUpBadge, RelationshipBadge } from "@/components/recruiters";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [jobs, resume, catalog, companyCount] = await Promise.all([
+  const [jobs, resume, catalog, companyCount, followUps] = await Promise.all([
     prisma.job.findMany({ include: jobInclude, orderBy: { appliedAt: "desc" } }),
     getActiveResume(),
     getCatalog(),
     prisma.company.count(),
+    // follow-ups atrasados ou nos próximos 7 dias
+    prisma.recruiter.findMany({
+      where: { nextFollowUp: { lte: new Date(new Date().setHours(23, 59, 59, 999) + 7 * 86_400_000) } },
+      include: { company: { select: { name: true } } },
+      orderBy: { nextFollowUp: "asc" },
+    }),
   ]);
 
   if (jobs.length === 0) {
@@ -83,6 +90,25 @@ export default async function DashboardPage() {
         <StatCard label="Taxa de avanço" value={`${pct(advanced, total)}%`} hint="entrevista, teste ou aprovado" />
         <StatCard label="Aderência média" value={avgScore === null ? "—" : `${avgScore}%`} hint={resume ? "currículo ativo" : "sem currículo"} />
       </div>
+
+      {followUps.length > 0 && (
+        <Card title="Contatos para retomar" className="mt-6" actions={<Link href="/recrutadores" className="link text-sm">Recrutadores →</Link>}>
+          <ul className="-my-2 divide-y divide-slate-100">
+            {followUps.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <Link href={`/recrutadores/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-700">{r.name}</Link>
+                  <div className="text-xs text-slate-500">{r.company?.name ?? "Sem empresa"}{r.role && ` · ${r.role}`}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <RelationshipBadge value={r.relationship} />
+                  <FollowUpBadge date={r.nextFollowUp} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Candidaturas por status">

@@ -7,6 +7,7 @@ import { deleteCompany, updateCompany } from "@/actions/companies";
 import { ConfirmButton } from "@/components/buttons";
 import { CompanyForm } from "@/components/forms/CompanyForm";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { FollowUpBadge, RelationshipBadge } from "@/components/recruiters";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -20,7 +21,10 @@ export default async function CompanyPage({ params }: Props) {
   const { id } = await params;
   const company = await prisma.company.findUnique({
     where: { id },
-    include: { jobs: { orderBy: { appliedAt: "desc" } } },
+    include: {
+      jobs: { orderBy: { appliedAt: "desc" } },
+      recruiters: { orderBy: { name: "asc" } },
+    },
   });
   if (!company) notFound();
 
@@ -59,9 +63,28 @@ export default async function CompanyPage({ params }: Props) {
             </ul>
           )}
         </Card>
-        <Card title="Dados da empresa" className="lg:col-span-2">
-          <CompanyForm action={updateCompany.bind(null, company.id)} company={company} />
-        </Card>
+        <div className="space-y-6 lg:col-span-2">
+          <Card title="Dados da empresa">
+            <CompanyForm action={updateCompany.bind(null, company.id)} company={company} />
+          </Card>
+          <Card title={`Recrutadores (${company.recruiters.length})`} actions={<Link href={`/recrutadores/novo?companyId=${company.id}`} className="link text-xs">+ Contato</Link>}>
+            {company.recruiters.length === 0 ? (
+              <p className="text-sm text-slate-500">Nenhum contato de RH desta empresa.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {company.recruiters.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/recrutadores/${r.id}`} className="truncate font-medium hover:text-indigo-700">{r.name}</Link>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <FollowUpBadge date={r.nextFollowUp} />
+                      <RelationshipBadge value={r.relationship} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       </div>
     </>
   );
