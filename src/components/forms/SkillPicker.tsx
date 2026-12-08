@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { badgeClass } from "@/lib/colors";
-import { countAnyTerm, parseAliases, prepare } from "@/lib/matching/text";
+import { countAnyTerm, normalize, parseAliases, prepare } from "@/lib/matching/text";
 import type { CatalogSkill } from "@/lib/matching/types";
 
 export interface PickedSkill {
@@ -30,11 +30,12 @@ const REQUIRED_HINT = /(requisito|obrigat|requirements|must have|o que esperamos
 function detectSkills(description: string, catalog: CatalogSkill[]): PickedSkill[] {
   let mode: "required" | "desirable" = "required";
   const lines = description.split(/\n+/).map((raw) => {
-    const isDesirableHeader = DESIRABLE_HINT.test(raw) && raw.length < 80;
-    const isRequiredHeader = REQUIRED_HINT.test(raw) && raw.length < 80;
+    const hint = normalize(raw); // sem acentos: "desejáveis"/"preferência" precisam casar com os padrões
+    const isDesirableHeader = DESIRABLE_HINT.test(hint) && raw.length < 80;
+    const isRequiredHeader = REQUIRED_HINT.test(hint) && raw.length < 80;
     if (isDesirableHeader) mode = "desirable";
     else if (isRequiredHeader) mode = "required";
-    const inlineDesirable = DESIRABLE_HINT.test(raw);
+    const inlineDesirable = DESIRABLE_HINT.test(hint);
     return { text: prepare(raw), desirable: mode === "desirable" || inlineDesirable };
   });
 
