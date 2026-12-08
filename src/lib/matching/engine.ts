@@ -73,8 +73,8 @@ function skillScore(matches: SkillMatch[]): number | null {
 // 2. Palavras-chave (ATS)
 // ---------------------------------------------------------------------------
 /** Seções do anúncio que não descrevem a vaga (processo seletivo, benefícios, institucional). */
-const NON_JOB_SECTION = /^(etapas do processo|etapa \d|beneficios|nossos beneficios|nossos cuidados|o que oferecemos|oferecemos|informacoes adicionais|sobre nos|sobre a (empresa|softtek|\p{L}+$)|quem somos|conheca (mais|a|o)|tecnologia consultiva|e tem mais|modelo de trabalho|local de atuacao|carga horaria|atuacao 100|venha (se|ser|fazer)|junte se|todas as nossas (vagas|oportunidades)|importante)/u;
-const JOB_SECTION = /^(requisitos|responsabilidades|atribuicoes|qualificacoes|atividades|suas principais|principais atividades|hard skills|soft skills|diferenciais|desejavel|desejaveis|o que (buscamos|esperamos|voce)|sua missao|para isso|conhecimentos|e importante que|sera um diferencial|que possua|requirements|responsibilities|qualifications)/;
+const NON_JOB_SECTION = /^(etapas do processo|etapa \d|beneficios|nossos beneficios|nossos cuidados|o que oferecemos|oferecemos|o que (voce )?(encontra|vai encontrar|ganha|recebe|tera)|o que te espera|informacoes adicionais|sobre nos|sobre a (empresa|softtek|\p{L}+$)|quem somos|conheca (mais|a|o)|tecnologia consultiva|e tem mais|modelo de trabalho|local de atuacao|carga horaria|atuacao 100|venha (se|ser|fazer)|junte se|todas as nossas (vagas|oportunidades)|importante)/u;
+const JOB_SECTION = /^(requisitos|responsabilidades|atribuicoes|qualificacoes|atividades|suas principais|principais (atividades|responsabilidades)|habilidades tecnicas|hard skills|soft skills|diferenciais|desejavel|desejaveis|o que (buscamos|esperamos|voce(?! (encontra|vai encontrar|ganha|recebe|tera)))|sua missao|para isso|conhecimentos|e importante que|sera um diferencial|que possua|requirements|responsibilities|qualifications)/;
 
 /**
  * Mantém só o que descreve a vaga. Se o anúncio tem seções reconhecíveis
@@ -82,7 +82,7 @@ const JOB_SECTION = /^(requisitos|responsabilidades|atribuicoes|qualificacoes|at
  * blocos de processo seletivo, benefícios e "sobre a empresa" são sempre removidos.
  */
 /** Cabeçalhos de seção de requisitos (o que é exigido do candidato, não o que ele fará). */
-const REQUIREMENT_SECTION = /^(requisitos|qualificacoes|hard skills|o que (buscamos|esperamos)|que possua|conhecimentos|e importante que|para isso|diferenciais|desejavel|desejaveis|sera um diferencial|requirements|qualifications)/;
+const REQUIREMENT_SECTION = /^(requisitos|qualificacoes|habilidades tecnicas|hard skills|o que (buscamos|esperamos)|que possua|conhecimentos|e importante que|para isso|diferenciais|desejavel|desejaveis|sera um diferencial|requirements|qualifications)/;
 
 /**
  * Linhas que descrevem a vaga, marcando as que estão em seções de requisitos.
